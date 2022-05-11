@@ -1123,7 +1123,8 @@ unique_ptr<Mode> BuildLocalReplicaMode() {
       ActionBuilder("copy_from_local", &CopyFromLocal)
       .Description("Copy tablet replicas from local filesystem. Before using this tool, you "
           "MUST stop the master/tserver you want to copy from, and make sure --src_*_dir(s) and "
-          "--dst_*_dir(s) are exactly what whey should be.")
+          "--dst_*_dir(s) are exactly what whey should be. This operation is not supported on "
+          "encrypted servers.")
       .AddRequiredParameter({ kTabletIdsCsvArg, kTabletIdsCsvArgDesc })
       .AddOptionalParameter("src_fs_wal_dir")
       .AddOptionalParameter("src_fs_metadata_dir")

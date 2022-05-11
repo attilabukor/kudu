@@ -35,6 +35,8 @@ message InstanceMetadataPB {
   // initialized.
   required string format_stamp = 2;
 
+  optional bytes server_key = 3;
+
   // TODO: add a "node type" (TS/Master?)
 }
 

@@ -164,6 +164,14 @@ class InternalMiniCluster : public MiniCluster {
     return env_;
   }
 
+  Env* ts_env(int ts_idx) const override {
+    return env_;
+  }
+
+  Env* master_env(int master_idx) const override {
+    return env_;
+  }
+
   BindMode bind_mode() const override {
     return opts_.bind_mode;
   }

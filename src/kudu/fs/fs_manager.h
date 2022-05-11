@@ -203,7 +203,8 @@ class FsManager {
   //
   // Returns an error if the file system is already initialized.
   Status CreateInitialFileSystemLayout(
-      boost::optional<std::string> uuid = boost::none);
+      boost::optional<std::string> uuid = boost::none,
+      boost::optional<std::string> server_key = boost::none);
 
   // ==========================================================================
   //  Error handling helpers
@@ -288,6 +289,8 @@ class FsManager {
   // Open() have not been called, this will crash.
   const std::string& uuid() const;
 
+  const std::string& server_key() const;
+
   // ==========================================================================
   //  file-system helpers
   // ==========================================================================
@@ -348,6 +351,7 @@ class FsManager {
 
   // Create a new InstanceMetadataPB.
   Status CreateInstanceMetadata(boost::optional<std::string> uuid,
+                                boost::optional<std::string> server_key,
                                 InstanceMetadataPB* metadata);
 
   // Save a InstanceMetadataPB to the filesystem.

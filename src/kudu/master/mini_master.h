@@ -67,7 +67,7 @@ class MiniMaster {
   std::string bound_rpc_addr_str() const;
 
   MasterOptions* mutable_options() {
-    return &opts_;
+      return &opts_;
   }
 
  private:

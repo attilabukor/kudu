@@ -405,6 +405,10 @@ class ExternalMiniCluster : public MiniCluster {
   // Returns the Env on which the cluster operates.
   virtual Env* env() const override;
 
+  virtual Env* ts_env(int ts_idx) const override;
+
+  virtual Env* master_env(int master_idx) const override;
+
   BindMode bind_mode() const override {
     return opts_.bind_mode;
   }
@@ -623,6 +627,8 @@ class ExternalDaemon : public RefCountedThreadSafe<ExternalDaemon> {
                         const std::string& principal_base,
                         const std::string& bind_host);
 
+  Status SetServerKey();
+
   // Sends a SIGSTOP signal to the daemon.
   Status Pause() WARN_UNUSED_RESULT;
 
@@ -675,6 +681,8 @@ class ExternalDaemon : public RefCountedThreadSafe<ExternalDaemon> {
 
   // Return the options used to create the daemon.
   ExternalDaemonOptions opts() const { return opts_; }
+
+  virtual Env* env() const;
 
   void SetRpcBindAddress(HostPort rpc_hostport) {
     DCHECK(!IsProcessAlive());
@@ -767,6 +775,8 @@ class ExternalMaster : public ExternalDaemon {
   // Requires that it has previously been shutdown.
   virtual Status Restart() override WARN_UNUSED_RESULT;
 
+  Env* env() const override { return env_; }
+
   // Blocks until the master's catalog manager is initialized and responding to
   // RPCs. If 'wait_mode' is WAIT_FOR_LEADERSHIP, will further block until the
   // master has been elected leader.
@@ -791,7 +801,9 @@ class ExternalMaster : public ExternalDaemon {
   // addresses in case of restart.
   static std::vector<std::string> GetCommonFlags(const HostPort& rpc_bind_addr,
                                                  const HostPort& http_addr = HostPort());
+  Env* env_;
   virtual ~ExternalMaster();
+
 };
 
 class ExternalTabletServer : public ExternalDaemon {
@@ -805,8 +817,10 @@ class ExternalTabletServer : public ExternalDaemon {
   // Requires that it has previously been shutdown.
   virtual Status Restart() override WARN_UNUSED_RESULT;
 
+  Env* env() const override { return env_; }
  private:
   const std::vector<HostPort> master_addrs_;
+  Env* env_;
 
   friend class RefCountedThreadSafe<ExternalTabletServer>;
   virtual ~ExternalTabletServer();
