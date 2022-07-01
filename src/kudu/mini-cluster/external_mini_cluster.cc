@@ -131,6 +131,7 @@ ExternalMiniClusterOptions::ExternalMiniClusterOptions()
       principal("kudu"),
       hms_mode(HmsMode::NONE),
       enable_ranger(false),
+      enable_ranger_kms(false),
       enable_encryption(FLAGS_encrypt_data_at_rest),
       logtostderr(true),
       start_process_timeout(MonoDelta::FromSeconds(70)),
@@ -327,9 +328,6 @@ Status ExternalMiniCluster::Start() {
     if (!postgres_ || !postgres_->isRunning()) {
       postgres_.reset(new postgres::MiniPostgres(cluster_root(), GetBindIpForExternalServer(0)));
     }
-  }
-
-  if (opts_.enable_ranger) {
     string host = GetBindIpForExternalServer(0);
     ranger_.reset(new ranger::MiniRanger(cluster_root(), host, postgres_));
     if (opts_.enable_kerberos) {
