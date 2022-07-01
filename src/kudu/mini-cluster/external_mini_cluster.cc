@@ -34,9 +34,10 @@
 
 #include "kudu/client/client.h"
 #include "kudu/client/master_rpc.h"
+#include "kudu/fs/default_key_provider.h"
 #include "kudu/fs/fs.pb.h"
+#include "kudu/fs/key_provider.h"
 #include "kudu/rpc/rpc_header.pb.h"
-#include "kudu/server/key_provider.h"
 #if !defined(NO_CHRONY)
 #include "kudu/clock/test/mini_chronyd.h"
 #endif
@@ -57,7 +58,6 @@
 #include "kudu/rpc/sasl_common.h"
 #include "kudu/rpc/user_credentials.h"
 #include "kudu/security/test/mini_kdc.h"
-#include "kudu/server/default_key_provider.h"
 #include "kudu/server/server_base.pb.h"
 #include "kudu/server/server_base.proxy.h"
 #include "kudu/tablet/metadata.pb.h"
@@ -367,13 +367,23 @@ Status ExternalMiniCluster::Start() {
     if (opts_.enable_kerberos) {
       string keytab;
       RETURN_NOT_OK_PREPEND(kdc_->CreateServiceKeytab(
-      Substitute("rangerkms/$0@KRBTEST.COM", host),
-                  &keytab),
-                  "could not create rangeradmin keytab");
+            Substitute("rangerkms/$0@KRBTEST.COM", host),
+            &keytab),
+          "could not create ranger kms keytab");
+      string spnego_keytab;
+      RETURN_NOT_OK_PREPEND(kdc_->CreateServiceKeytab(
+            Substitute("HTTP/$0@KRBTEST.COM", host),
+            &spnego_keytab),
+          "could not create ranger kms keytab");
 
-      ranger_kms_->EnableKerberos(kdc_->GetEnvVars()["KRB5_CONFIG"], keytab);
+      ranger_kms_->EnableKerberos(kdc_->GetEnvVars()["KRB5_CONFIG"], keytab, spnego_keytab);
     }
     RETURN_NOT_OK_PREPEND(ranger_kms_->Start(), "Failed to start the Ranger KMS service");
+    RETURN_NOT_OK(kdc_->CreateUserPrincipal("kudu"));
+    RETURN_NOT_OK(kdc_->Kinit("kudu"));
+    RETURN_NOT_OK_PREPEND(ranger_kms_->CreateClusterKey("kudu_cluster_key",
+                                                        &opts_.ranger_cluster_key),
+                          "Failed to create cluster key");;
   }
 
   // Start the HMS.
@@ -602,6 +612,11 @@ Status ExternalMiniCluster::AddTabletServer() {
   ExternalDaemonOptions opts;
   opts.messenger = messenger_;
   opts.enable_encryption = opts_.enable_encryption;
+  opts.enable_ranger_kms = opts_.enable_ranger_kms;
+  opts.ranger_cluster_key = opts_.ranger_cluster_key;
+  if (opts.enable_ranger_kms) {
+    opts.ranger_kms_url = ranger_kms_->url();
+  }
   opts.block_manager_type = opts_.block_manager_type;
   opts.exe = GetBinaryPath(kKuduBinaryName);
   opts.wal_dir = GetWalPath(daemon_id);
@@ -1168,6 +1183,11 @@ std::vector<std::string> ExternalDaemon::GetDaemonFlags(const ExternalDaemonOpti
 
   if (opts.enable_encryption) {
     flags.emplace_back("--encrypt_data_at_rest=true");
+    if (opts.enable_ranger_kms) {
+      flags.emplace_back("--encryption_key_provider=ranger-kms");
+      flags.emplace_back(Substitute("--encryption_cluster_key=$0", opts.ranger_cluster_key));
+      flags.emplace_back(Substitute("--ranger_kms_url=$0", opts.ranger_kms_url));
+    }
   }
 
   // If large keys are not enabled.
@@ -1303,7 +1323,10 @@ Status ExternalDaemon::SetServerKey() {
   RETURN_NOT_OK(pb_util::ReadPBContainerFromPath(env(), path, &instance, pb_util::NOT_SENSITIVE));
   if (!instance.server_key().empty()) {
     string key;
-    RETURN_NOT_OK(key_provider_->DecryptServerKey(instance.server_key(), &key));
+    RETURN_NOT_OK(key_provider_->DecryptServerKey(instance.server_key(),
+                                                  instance.server_key_iv(),
+                                                  instance.server_key_version(),
+                                                  &key));
     LOG(INFO) << "Setting key " << key;
     env()->SetEncryptionKey(reinterpret_cast<const uint8_t*>(a2b_hex(key).c_str()), key.size() * 4);
   }

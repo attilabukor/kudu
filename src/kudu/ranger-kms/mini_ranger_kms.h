@@ -65,16 +65,22 @@ class MiniRangerKMS {
 
     Status CreateKMSService();
 
+    Status CreateClusterKey(const std::string& name, std::string* key_version);
+
     Status GetKeys();
 
     void EnableKerberos(std::string krb5_config,
-                        std::string ktpath) {
+                        std::string ktpath,
+                        std::string spnego_ktpath) {
       kerberos_ = true;
       krb5_config_ = std::move(krb5_config);
       ktpath_ = std::move(ktpath);
+      spnego_ktpath_ = std::move(spnego_ktpath);
     }
 
-
+    std::string url() const {
+      return strings::Substitute("$0:$1", host_, port_);
+    }
 
   private:
     // Starts RangerKMS Service
@@ -98,7 +104,7 @@ class MiniRangerKMS {
 
     // Returns RangerKMS' home directory.
     std::string ranger_kms_home() const {
-      return JoinPathSegments(data_root_, "ranger_kms");
+      return JoinPathSegments(data_root_, "ranger-kms");
     }
 
     std::string bin_dir() const {
@@ -147,6 +153,7 @@ class MiniRangerKMS {
     bool kerberos_;
     std::string krb5_config_;
     std::string ktpath_;
+    std::string spnego_ktpath_;
 
     Env* env_;
     EasyCurl curl_;

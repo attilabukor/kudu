@@ -138,7 +138,7 @@ inline std::string GetRangerKMSSiteXml(const std::string& kms_host,
   return strings::Substitute(kRangerKMSSiteXmlTemplate, kms_host, kms_port, webapp_dir, conf_dir);
 }
 
-inline std::string GetRangerKMSDbksSiteXml(const std::string pg_host, const uint16_t pg_port, const std::string& pg_driver) {
+inline std::string GetRangerKMSDbksSiteXml(const std::string pg_host, const uint16_t pg_port, const std::string& pg_driver, const std::string& keytab) {
   const char *kRangerKMSDbksSiteXmlTemplate = R"(
 <configuration>
   <property>
@@ -274,7 +274,7 @@ inline std::string GetRangerKMSDbksSiteXml(const std::string pg_host, const uint
   </property>
   <property>
   	<name>ranger.ks.kerberos.keytab</name>
-  	<value />
+  	<value>$3</value>
   </property>
   <property>
     <name>ranger.kms.keysecure.enabled</name>
@@ -344,7 +344,7 @@ inline std::string GetRangerKMSDbksSiteXml(const std::string pg_host, const uint
   </property>
 </configuration>
 )";
-  return strings::Substitute(kRangerKMSDbksSiteXmlTemplate, pg_host, pg_port, pg_driver);
+  return strings::Substitute(kRangerKMSDbksSiteXmlTemplate, pg_host, pg_port, pg_driver, keytab);
 }
 
 inline std::string GetRangerKMSLog4jProperties(const std::string& log_level) {
@@ -447,6 +447,7 @@ inline std::string GetRangerKMSSecurityXml(const std::string& ranger_url, const 
 }
 
 inline std::string GetKMSSiteXml(bool secure, const std::string& keytab) {
+                                 
   const char *kmsSiteXml = R"(
   <configuration>
 
@@ -534,7 +535,7 @@ inline std::string GetKMSSiteXml(bool secure, const std::string& keytab) {
 
   <property>
     <name>hadoop.kms.authentication.kerberos.principal</name>
-    <value>HTTP/localhost</value>
+    <value>HTTP/_HOST@KRBTEST.COM</value>
     <description>
       The Kerberos principal to use for the HTTP endpoint.
       The principal must start with 'HTTP/' as per the Kerberos HTTP SPNEGO specification.

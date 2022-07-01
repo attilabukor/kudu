@@ -15,34 +15,34 @@
 // specific language governing permissions and limitations
 // under the License.
 
-#include "kudu/server/default_key_provider.h"
+#pragma once
 
 #include <string>
 
-#include <gtest/gtest.h>
-
-#include "kudu/util/test_macros.h"
-#include "kudu/util/test_util.h"
-
-using std::string;
+#include "kudu/util/curl_util.h"
+#include "kudu/util/status.h"
 
 namespace kudu {
 namespace security {
+class RangerKMSClient {
+ public:
+  RangerKMSClient(std::string kms_url, std::string cluster_key_name)
+    : kms_url_(std::move(kms_url)),
+      cluster_key_name_(std::move(cluster_key_name)) {}
 
-class DefaultKeyProviderTest : public KuduTest {
- protected:
-  DefaultKeyProvider key_provider_;
+  Status DecryptKey(const std::string& encrypted_key,
+                    const std::string& iv,
+                    const std::string& key_version,
+                    std::string* decrypted_key);
+
+  Status GenerateEncryptedServerKey(std::string* encrypted_key,
+                                    std::string* iv,
+                                    std::string* key_version);
+
+ private:
+  std::string kms_url_;
+  std::string cluster_key_name_;
+
 };
-
-TEST_F(DefaultKeyProviderTest, TestEncryptAndDecrypt) {
-  string key = "foo";
-  string encrypted_key;
-  string decrypted_key;
-  ASSERT_OK(key_provider_.EncryptServerKey(key, &encrypted_key));
-  ASSERT_OK(key_provider_.DecryptServerKey(encrypted_key, &decrypted_key));
-  ASSERT_NE(key, encrypted_key);
-  ASSERT_EQ(key, decrypted_key);
-}
-
 } // namespace security
 } // namespace kudu

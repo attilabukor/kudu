@@ -15,7 +15,6 @@
 # specific language governing permissions and limitations
 # under the License.
 
-# todo @zchovan maybe we need to add a client for mini kms?
 #######################################
 # mini_ranger_kms
 #######################################
@@ -33,6 +32,18 @@ set(MINI_RANGER_KMS_DEPS
 
 add_library(mini_ranger_kms ${MINI_RANGER_KMS_SRCS})
 target_link_libraries(mini_ranger_kms ${MINI_RANGER_KMS_DEPS})
+
+#######################################
+# ranger_kms_client
+#######################################
+set(RANGER_KMS_CLIENT_SRCS
+        ranger_kms_client.cc)
+set(RANGER_KMS_CLIENT_DEPS
+        kudu_curl_util
+        kudu_util)
+
+add_library(ranger_kms_client ${RANGER_KMS_CLIENT_SRCS})
+target_link_libraries(ranger_kms_client ${RANGER_KMS_CLIENT_DEPS})
 
 #######################################
 # Unit tests

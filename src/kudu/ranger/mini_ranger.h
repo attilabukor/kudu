@@ -120,6 +120,11 @@ class MiniRanger {
     return ranger_admin_url_;
   }
 
+    // Returns Ranger admin's home directory.
+  std::string ranger_admin_home() const {
+    return JoinPathSegments(data_root_, "ranger-admin");
+  }
+
   bool isRunning() const { return process_ && process_->IsStarted(); }
 
   // Sends a POST request to Ranger with 'payload'.
@@ -144,11 +149,6 @@ private:
 
   // Creates a Kudu service in Ranger.
   Status CreateKuduService() WARN_UNUSED_RESULT;
-
-    // Returns Ranger admin's home directory.
-  std::string ranger_admin_home() const {
-    return JoinPathSegments(data_root_, "ranger-admin");
-  }
 
   std::string bin_dir() const {
     std::string exe;

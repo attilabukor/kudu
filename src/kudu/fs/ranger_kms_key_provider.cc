@@ -15,27 +15,26 @@
 // specific language governing permissions and limitations
 // under the License.
 
-#pragma once
-
 #include <string>
 
-#include "kudu/util/status.h"
+#include "kudu/fs/ranger_kms_key_provider.h"
+
+using std::string;
 
 namespace kudu {
 namespace security {
 
-// An interface for encrypting and decrypting Kudu's server keys.
-class KeyProvider {
- public:
-  virtual ~KeyProvider() = default;
+Status RangerKMSKeyProvider::DecryptServerKey(const std::string& encrypted_server_key,
+                                              const std::string& iv,
+                                              const std::string& key_version,
+                                              std::string* server_key) {
+  return client_.DecryptKey(encrypted_server_key, iv, key_version, server_key);
+  }
 
-  // Decrypts the server key.
-  virtual Status DecryptServerKey(const std::string& encrypted_server_key,
-                                  std::string* server_key) = 0;
-
-  // Encrypts the server key.
-  virtual Status EncryptServerKey(const std::string& server_key,
-                                  std::string* encrypted_server_key) = 0;
-};
+Status RangerKMSKeyProvider::GenerateEncryptedServerKey(std::string* encrypted_server_key,
+                                                        std::string* iv,
+                                                        std::string* key_version) {
+  return client_.GenerateEncryptedServerKey(encrypted_server_key, iv, key_version);
+  }
 } // namespace security
 } // namespace kudu

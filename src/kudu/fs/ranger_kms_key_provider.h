@@ -19,35 +19,32 @@
 
 #include <string>
 
-#include "kudu/server/key_provider.h"
+#include "kudu/fs/key_provider.h"
+
+#include "kudu/ranger-kms/ranger_kms_client.h"
 
 namespace kudu {
 namespace security {
+class RangerKMSKeyProvider : public KeyProvider {
+ public:
+  ~RangerKMSKeyProvider() override {}
 
-class DefaultKeyProvider : public KeyProvider {
-public:
-  ~DefaultKeyProvider() override {}
+  RangerKMSKeyProvider(std::string kms_url, std::string cluster_key_name)
+    : client_(std::move(kms_url), std::move(cluster_key_name)) {}
+
+  // Decrypts the server key.
   Status DecryptServerKey(const std::string& encrypted_server_key,
-                          std::string* server_key) override {
-    return EncryptServerKey(encrypted_server_key, server_key);
-  }
+                          const std::string& iv,
+                          const std::string& key_version,
+                          std::string* server_key) override;
 
-  Status EncryptServerKey(const std::string& server_key,
-                          std::string* encrypted_server_key) override {
-    *encrypted_server_key = server_key;
-#ifdef __linux__
-    memfrob(encrypted_server_key->data(), server_key.length());
-#else
-    // On Linux, memfrob() bitwise XORs the data with the magic number that is
-    // the answer to the ultimate question of life, the universe, and
-    // everything. On Mac, we do this manually.
-    const uint8_t kMagic = 42;
-    for (auto i = 0; i < server_key.length(); ++i) {
-      encrypted_server_key->data()[i] ^= kMagic;
-    }
-#endif
-    return Status::OK();
-  }
+  // Generates an encrypted server key.
+  Status GenerateEncryptedServerKey(std::string* encrypted_server_key,
+                                    std::string* iv,
+                                    std::string* key_version) override;
+
+ private:
+  RangerKMSClient client_;
 };
 } // namespace security
 } // namespace kudu

@@ -303,6 +303,10 @@ class FsManager {
   // crash. If the file system is not encrypted, it returns an empty string.
   const std::string& server_key() const;
 
+  const std::string& server_key_iv() const;
+
+  const std::string& server_key_version() const;
+
   // ==========================================================================
   //  file-system helpers
   // ==========================================================================

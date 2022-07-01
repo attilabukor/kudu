@@ -30,6 +30,7 @@
 #include "kudu/util/env_util.h"
 #include "kudu/ranger-kms/mini_ranger_kms_configs.h"
 #include "kudu/util/easy_json.h"
+#include "kudu/util/jsonreader.h"
 
 using std::string;
 using std::vector;
@@ -103,7 +104,7 @@ Status MiniRangerKMS::CreateConfigs(const std::string& conf_dir) {
           JoinPathSegments(kms_home, "ranger-kms-site.xml")));
 
   RETURN_NOT_OK(WriteStringToFile(
-          env_, GetRangerKMSDbksSiteXml(host_, mini_pg_->bound_port(), "postgresql.jar"),
+          env_, GetRangerKMSDbksSiteXml(host_, mini_pg_->bound_port(), "postgresql.jar", ktpath_),
           JoinPathSegments(kms_home, "dbks-site.xml")));
 
   RETURN_NOT_OK(WriteStringToFile(
@@ -117,7 +118,7 @@ Status MiniRangerKMS::CreateConfigs(const std::string& conf_dir) {
           ));
 
   RETURN_NOT_OK(WriteStringToFile(
-          env_, GetKMSSiteXml(kerberos_, ktpath_),
+          env_, GetKMSSiteXml(kerberos_, spnego_ktpath_),
           JoinPathSegments(kms_home, "kms-site.xml")
           ));
 
@@ -150,6 +151,7 @@ Status MiniRangerKMS::DbSetup(const std::string &kms_home, const std::string &ew
   RETURN_NOT_OK(env_util::CopyFile(env_, JoinPathSegments(kms_home, "ranger-kms-security.xml"), JoinPathSegments(web_app_dir, "WEB-INF/classes/conf/ranger-kms-security.xml"), WritableFileOptions()));
   RETURN_NOT_OK(env_util::CopyFile(env_, JoinPathSegments(kms_home, "ranger-kms-site.xml"), JoinPathSegments(web_app_dir, "WEB-INF/classes/conf/ranger-kms-site.xml"), WritableFileOptions()));
   RETURN_NOT_OK(env_util::CopyFile(env_, JoinPathSegments(kms_home, "install.properties"), JoinPathSegments(web_app_dir, "WEB-INF/classes/conf/install.properties"), WritableFileOptions()));
+  RETURN_NOT_OK(env_util::CopyFile(env_, JoinPathSegments(mini_ranger_->ranger_admin_home(), "ranger-admin-site.xml"), JoinPathSegments(kms_home, "ranger-admin-site.xml"), WritableFileOptions()));
 
   // replace conf files in proc dir from kms home dir
   Subprocess db_setup(
@@ -271,6 +273,26 @@ Status MiniRangerKMS::CreateKMSService() {
   RETURN_NOT_OK_PREPEND(mini_ranger_->PostToRanger("service/plugins/services", service),
                         Substitute("Failed to create $0 service", service_name));
   LOG(INFO) << Substitute("Created $0 service", service_name);
+  return Status::OK();
+}
+
+Status MiniRangerKMS::CreateClusterKey(const string& name, string* version) {
+
+  EasyJson payload;
+  payload.Set("name", name);
+  payload.Set("cipher", "AES/CTR/NoPadding");
+  payload.Set("length", 128);
+  payload.Set("description", "");
+  EasyCurl curl;
+  curl.set_auth(CurlAuthType::SPNEGO);
+  string url = Substitute("$0:$1/kms/v1/keys", host_, port_);
+  faststring resp;
+  RETURN_NOT_OK(curl.PostToURL(url, payload.ToString(), &resp));
+  LOG(INFO) << "Created cluster key: " << resp;
+  JsonReader r(resp.ToString());
+  RETURN_NOT_OK(r.Init());
+  RETURN_NOT_OK(r.ExtractString(r.root(), "name", version));
+
   return Status::OK();
 }
 
