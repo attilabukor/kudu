@@ -65,7 +65,9 @@ DEFINE_string(ranger_java_path, "",
 DEFINE_string(ranger_jar_path, "",
               "Path to the JAR file containing the Ranger subprocess. If "
               "not specified, the default JAR file path is expected to be "
-              "next to the master binary.");
+              "next to the master binary. It can be a colon-separated list of "
+              "JARs. If it is, the paths are not verified and passed straight to "
+              "Java.");
 
 DEFINE_string(ranger_receiver_fifo_dir, "",
               "Directory in which to create a fifo used to receive messages "
@@ -245,7 +247,11 @@ bool ValidateRangerConfiguration() {
       }
     }
     const string ranger_jar_path = RangerJarPath();
-    if (!Env::Default()->FileExists(ranger_jar_path)) {
+
+    // If the JAR path contains a colon, we skip verifying the paths and leave
+    // it to Java.
+    if (ranger_jar_path.find(':') == string::npos &&
+        !Env::Default()->FileExists(ranger_jar_path)) {
       LOG(ERROR) << Substitute("--ranger_jar_path has invalid JAR file path: $0",
                                ranger_jar_path);
       return false;
