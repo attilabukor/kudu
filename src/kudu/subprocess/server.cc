@@ -17,6 +17,8 @@
 
 #include "kudu/subprocess/server.h"
 
+#include <stdlib.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 #include <csignal>
@@ -102,19 +104,21 @@ string SubprocessServer::FifoPath(const string& base) {
   return Substitute("$0.$1.$2", base, getpid(), Thread::CurrentThreadId());
 }
 
-SubprocessServer::SubprocessServer(Env* env, const string& receiver_file,
+SubprocessServer::SubprocessServer(Env* env, string receiver_file,
                                    vector<string> subprocess_argv,
-                                   SubprocessMetrics metrics)
+                                   SubprocessMetrics metrics,
+                                   bool exit_on_failure)
     : call_timeout_(MonoDelta::FromSeconds(FLAGS_subprocess_timeout_secs)),
       max_message_size_bytes_(FLAGS_subprocess_max_message_size_bytes),
       next_id_(1),
       closing_(1),
       env_(env),
-      receiver_file_(receiver_file),
+      receiver_file_(std::move(receiver_file)),
       process_(make_shared<Subprocess>(std::move(subprocess_argv))),
       outbound_call_queue_(FLAGS_subprocess_request_queue_size_bytes),
       inbound_response_queue_(FLAGS_subprocess_response_queue_size_bytes),
-      metrics_(std::move(metrics)) {
+      metrics_(std::move(metrics)),
+      exit_on_failure_(exit_on_failure) {
   process_->ShareParentStdin(false);
   process_->ShareParentStdout(true);
   process_->ShareParentStderr(true);
@@ -143,6 +147,9 @@ Status SubprocessServer::Init() {
                                [this, &cb]() { this->StartSubprocessThread(cb); },
                                &read_thread_));
   RETURN_NOT_OK_PREPEND(sync.Wait(), "Failed to start subprocess");
+  RETURN_NOT_OK(Thread::Create("subprocess", "exit-checker",
+                               [this]() { this->ExitCheckerThread(); },
+                               &exit_checker_));
 
   // NOTE: callers should try to ensure each receiver file path is used by a
   // single subprocess.
@@ -229,6 +236,9 @@ void SubprocessServer::Shutdown() {
   }
   if (start_thread_) {
     start_thread_->Join();
+  }
+  if (exit_checker_) {
+    exit_checker_->Join();
   }
   for (const auto& t : responder_threads_) {
     t->Join();
@@ -382,6 +392,20 @@ void SubprocessServer::CheckDeadlinesThread() {
       call->RespondError(Status::TimedOut("timed out while in flight"));
     }
   }
+}
+
+void SubprocessServer::ExitCheckerThread() {
+  int status;
+  waitpid(process_->pid(), &status, 0);
+  if (WIFSIGNALED(status)) {
+    return;
+  }
+
+  if (exit_on_failure_ && WIFEXITED(status)) {
+    LOG(FATAL) << "The subprocess has exited with status " << WEXITSTATUS(status);
+  }
+
+  LOG(WARNING) << "The subprocess has exited with status " << WEXITSTATUS(status);
 }
 
 void SubprocessServer::SendMessagesThread() {

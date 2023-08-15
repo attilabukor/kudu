@@ -603,10 +603,14 @@ Status Subprocess::Kill(int signal) {
     LOG(DFATAL) << err_str;
     return Status::IllegalState(err_str);
   }
-  if (kill(child_pid_, signal) != 0) {
+  int ret = kill(child_pid_, signal);
+  if (ret != 0 && ret != ESRCH) {
     return Status::RuntimeError("Unable to kill",
                                 ErrnoToString(errno),
                                 errno);
+  }
+  if (ret == ESRCH) {
+    LOG(WARNING) << "Process already killed";
   }
 
   // Signal delivery is often asynchronous. For some signals, we try to wait
