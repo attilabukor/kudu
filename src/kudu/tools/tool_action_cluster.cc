@@ -84,7 +84,7 @@ DEFINE_string(sections, "*",
 // Flags for "cluster gather".
 // ---------------------------------------------------------------------------
 
-// fetch_info_concurrency is already DEFINE_int32'd in ksck.cc:63; reuse it.
+// fetch_info_concurrency is DEFINE_int32'd in remote_cluster.cc; reuse it.
 DECLARE_int32(fetch_info_concurrency);
 
 DEFINE_string(tservers, "",

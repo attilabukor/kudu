@@ -60,8 +60,10 @@
 
 DEFINE_bool(checksum_scan, false,
             "Perform a checksum scan on data in the cluster.");
-DEFINE_int32(fetch_info_concurrency, 20,
-             "Number of threads to fetch info concurrently.");
+// FLAGS_fetch_info_concurrency is DEFINED in remote_cluster.cc (lower-level
+// kudu_tools_util library) so it resolves for both this file and other
+// consumers without creating a circular library dependency.
+DECLARE_int32(fetch_info_concurrency);
 DEFINE_string(flags_categories_to_check, STR_FLAGS_CATEGORY_TIME_SOURCE,
               "Comma-separated list of flag categories to check for divergence "
               "across the cluster; default is "

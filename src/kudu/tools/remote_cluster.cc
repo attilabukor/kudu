@@ -79,10 +79,12 @@
 #include "kudu/util/status.h"
 #include "kudu/util/threadpool.h"
 
-// FLAGS_fetch_info_concurrency is DEFINED at ksck.cc:63 (default 20).
+// FLAGS_fetch_info_concurrency is DEFINED here (in the kudu_tools_util
+// library) so its consumers in this library resolve at link time. ksck.cc
+// (in the higher-level ksck library) references it via DECLARE_int32.
+DEFINE_int32(fetch_info_concurrency, 20,
+             "Number of threads to fetch info concurrently.");
 // FLAGS_timeout_ms is DEFINED at tool_action_common.cc:123.
-// Both are referenced here via DECLARE to avoid duplicate-registration errors.
-DECLARE_int32(fetch_info_concurrency);
 DECLARE_int64(timeout_ms);
 
 using kudu::client::KuduClient;

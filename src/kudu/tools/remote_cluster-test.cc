@@ -62,10 +62,7 @@
 DECLARE_int32(heartbeat_interval_ms);
 // FLAGS_timeout_ms: defined in tool_action_common.cc; used by the gather engine.
 DECLARE_int64(timeout_ms);
-// FLAGS_fetch_info_concurrency: defined in ksck.cc; declared here so that the
-// test binary directly references the symbol and the dynamic linker loads
-// libksck.so (which is needed to resolve the same reference inside
-// libkudu_tools_util.so via remote_cluster.cc's own DECLARE_int32).
+// FLAGS_fetch_info_concurrency: defined in remote_cluster.cc (kudu_tools_util).
 DECLARE_int32(fetch_info_concurrency);
 
 using kudu::client::KuduClient;
